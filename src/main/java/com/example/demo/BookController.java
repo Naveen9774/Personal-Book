@@ -4,6 +4,8 @@ import com.example.demo.db.Book;
 import com.example.demo.db.BookRepository;
 import com.example.demo.google.GoogleBook;
 import com.example.demo.google.GoogleBookService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.util.List;
@@ -31,4 +33,34 @@ public class BookController {
                                         @RequestParam(value = "startIndex", required = false) Integer startIndex) {
         return googleBookService.searchBooks(query, maxResults, startIndex);
     }
+
+    @PostMapping("/books/{googleId}")
+    public ResponseEntity<Book> addBook(@PathVariable String googleId) {
+
+        GoogleBook googleBook = googleBookService.getBookById(googleId);
+
+        if (googleBook == null || googleBook.items() == null || googleBook.items().isEmpty()) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        GoogleBook.Item item = googleBook.items().get(0);
+        GoogleBook.VolumeInfo info = item.volumeInfo();
+
+        if (info == null) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        Book book = new Book(
+                item.id(),
+                info.title(),
+                (info.authors() != null && !info.authors().isEmpty())
+                        ? info.authors().get(0)
+                        : "Unknown",
+                info.pageCount()
+        );
+
+        Book saved = bookRepository.save(book);
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
+
 }
